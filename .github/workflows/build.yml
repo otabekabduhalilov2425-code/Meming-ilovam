@@ -13,7 +13,7 @@ jobs:
           gradle-version: '8.9'
       - name: Fayllarni yaratish
         run: |
-          mkdir -p app/src/main/java/uz/ilovam
+          mkdir -p app/src/main/java/uz/gulqogoz
           cat > settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositories { google(); mavenCentral() } }
@@ -22,11 +22,11 @@ jobs:
           cat > app/build.gradle <<'EOF'
           plugins { id 'com.android.application' version '8.7.3' }
           android {
-              namespace 'uz.ilovam'
+              namespace 'uz.gulqogoz'
               compileSdk 35
               defaultConfig {
-                  applicationId 'uz.ilovam'
-                  minSdk 24
+                  applicationId 'uz.gulqogoz'
+                  minSdk 28
                   targetSdk 35
                   versionCode 1
                   versionName '1.0'
@@ -35,7 +35,7 @@ jobs:
           EOF
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <application android:label="Hisoblagich"
+              <application android:label="Gulqog‘oz"
                   android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
                   <activity android:name=".MainActivity" android:exported="true">
                       <intent-filter>
@@ -46,60 +46,136 @@ jobs:
               </application>
           </manifest>
           EOF
-          cat > app/src/main/java/uz/ilovam/MainActivity.java <<'EOF'
-          package uz.ilovam;
+          cat > app/src/main/java/uz/gulqogoz/MainActivity.java <<'EOF'
+          package uz.gulqogoz;
 
           import android.app.Activity;
-          import android.content.SharedPreferences;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.graphics.*;
           import android.os.Bundle;
-          import android.view.Gravity;
+          import android.view.View;
           import android.widget.*;
 
           public class MainActivity extends Activity {
-              int son;
-              TextView matn;
-              SharedPreferences xotira;
+              Bitmap naqsh;
+              int eni = 53;
+              Devor devor;
 
               protected void onCreate(Bundle b) {
                   super.onCreate(b);
-                  xotira = getSharedPreferences("data", MODE_PRIVATE);
-                  son = xotira.getInt("son", 0);
+                  naqsh = namuna(0);
+                  devor = new Devor(this);
 
                   LinearLayout oyna = new LinearLayout(this);
                   oyna.setOrientation(LinearLayout.VERTICAL);
-                  oyna.setGravity(Gravity.CENTER);
-                  oyna.setPadding(60, 60, 60, 60);
+                  oyna.setFitsSystemWindows(true);
+                  oyna.addView(devor, new LinearLayout.LayoutParams(-1, 0, 1));
 
-                  matn = new TextView(this);
-                  matn.setTextSize(96);
-                  matn.setGravity(Gravity.CENTER);
+                  TextView yozuv = new TextView(this);
+                  yozuv.setText("Naqsh eni: 53 sm");
+                  yozuv.setPadding(40, 20, 40, 0);
+                  oyna.addView(yozuv);
 
-                  Button qosh = new Button(this);
-                  qosh.setText("+1");
-                  qosh.setTextSize(40);
-                  qosh.setOnClickListener(v -> yangila(son + 1));
+                  SeekBar surgich = new SeekBar(this);
+                  surgich.setMax(96);
+                  surgich.setProgress(43);
+                  surgich.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                      public void onProgressChanged(SeekBar s, int p, boolean u) {
+                          eni = p + 10;
+                          yozuv.setText("Naqsh eni: " + eni + " sm");
+                          devor.invalidate();
+                      }
+                      public void onStartTrackingTouch(SeekBar s) {}
+                      public void onStopTrackingTouch(SeekBar s) {}
+                  });
+                  oyna.addView(surgich);
 
-                  Button nol = new Button(this);
-                  nol.setText("Nolga qaytarish");
-                  nol.setOnClickListener(v -> yangila(0));
+                  LinearLayout qator = new LinearLayout(this);
+                  String[] nomlar = {"Chiziq", "Nuqta", "Romb", "Gul"};
+                  for (int i = 0; i < 4; i++) {
+                      final int tur = i;
+                      Button t = new Button(this);
+                      t.setText(nomlar[i]);
+                      t.setOnClickListener(v -> { naqsh = namuna(tur); devor.invalidate(); });
+                      qator.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+                  }
+                  oyna.addView(qator);
 
-                  oyna.addView(matn, -1, -2);
-                  oyna.addView(qosh, -1, 400);
-                  oyna.addView(nol, -1, -2);
+                  Button rasm = new Button(this);
+                  rasm.setText("Gulqog‘oz rasmini tanlash");
+                  rasm.setOnClickListener(v -> {
+                      Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                      i.setType("image/*");
+                      startActivityForResult(i, 1);
+                  });
+                  oyna.addView(rasm);
                   setContentView(oyna);
-                  yangila(son);
               }
 
-              void yangila(int yangi) {
-                  son = yangi;
-                  matn.setText(String.valueOf(son));
-                  xotira.edit().putInt("son", son).apply();
+              protected void onActivityResult(int kod, int natija, Intent data) {
+                  super.onActivityResult(kod, natija, data);
+                  if (natija != RESULT_OK || data == null || data.getData() == null) return;
+                  try {
+                      naqsh = ImageDecoder.decodeBitmap(
+                          ImageDecoder.createSource(getContentResolver(), data.getData()),
+                          (d, info, s) -> {
+                              d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                              int katta = Math.max(info.getSize().getWidth(), info.getSize().getHeight());
+                              d.setTargetSampleSize(Math.max(1, katta / 1024));
+                          });
+                      devor.invalidate();
+                  } catch (Exception e) {
+                      Toast.makeText(this, "Rasm ochilmadi", Toast.LENGTH_SHORT).show();
+                  }
               }
-          }
-          EOF
-      - name: APK yig'ish
-        run: gradle assembleDebug
-      - uses: actions/upload-artifact@v6
-        with:
-          name: hisoblagich-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+
+              Bitmap namuna(int tur) {
+                  Bitmap bm = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888);
+                  Canvas c = new Canvas(bm);
+                  Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+                  if (tur == 0) {
+                      c.drawColor(0xFFEFE6D8);
+                      p.setColor(0xFFC8B295);
+                      c.drawRect(0, 0, 70, 200, p);
+                      c.drawRect(110, 0, 125, 200, p);
+                  } else if (tur == 1) {
+                      c.drawColor(0xFFDCE8F0);
+                      p.setColor(0xFF5B85A8);
+                      c.drawCircle(50, 50, 18, p);
+                      c.drawCircle(150, 150, 18, p);
+                  } else if (tur == 2) {
+                      c.drawColor(0xFFE6EBDD);
+                      p.setColor(0xFF8A9A6B);
+                      p.setStyle(Paint.Style.STROKE);
+                      p.setStrokeWidth(8);
+                      Path y = new Path();
+                      y.moveTo(100, 0);
+                      y.lineTo(200, 100);
+                      y.lineTo(100, 200);
+                      y.lineTo(0, 100);
+                      y.close();
+                      c.drawPath(y, p);
+                  } else {
+                      c.drawColor(0xFFF6E4E4);
+                      p.setColor(0xFFC9737C);
+                      for (int k = 0; k < 6; k++) {
+                          double a = k * Math.PI / 3;
+                          c.drawCircle(100 + 35 * (float) Math.cos(a), 100 + 35 * (float) Math.sin(a), 22, p);
+                      }
+                      p.setColor(0xFFE8B84B);
+                      c.drawCircle(100, 100, 20, p);
+                  }
+                  return bm;
+              }
+
+              class Devor extends View {
+                  Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+
+                  Devor(Context c) { super(c); }
+
+                  protected void onDraw(Canvas c) {
+                      float w = getWidth(), h = getHeight(), pol = h * 0.8f;
+                      float sm = w / 300f;
+                      BitmapShader s = new BitmapShader(naqsh, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
+                      Matrix m = new Matrix();
