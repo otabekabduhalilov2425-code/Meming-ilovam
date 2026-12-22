@@ -1,0 +1,105 @@
+name: APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.9'
+      - name: Fayllarni yaratish
+        run: |
+          mkdir -p app/src/main/java/uz/ilovam
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.7.3' }
+          android {
+              namespace 'uz.ilovam'
+              compileSdk 35
+              defaultConfig {
+                  applicationId 'uz.ilovam'
+                  minSdk 24
+                  targetSdk 35
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application android:label="Hisoblagich"
+                  android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/uz/ilovam/MainActivity.java <<'EOF'
+          package uz.ilovam;
+
+          import android.app.Activity;
+          import android.content.SharedPreferences;
+          import android.os.Bundle;
+          import android.view.Gravity;
+          import android.widget.*;
+
+          public class MainActivity extends Activity {
+              int son;
+              TextView matn;
+              SharedPreferences xotira;
+
+              protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  xotira = getSharedPreferences("data", MODE_PRIVATE);
+                  son = xotira.getInt("son", 0);
+
+                  LinearLayout oyna = new LinearLayout(this);
+                  oyna.setOrientation(LinearLayout.VERTICAL);
+                  oyna.setGravity(Gravity.CENTER);
+                  oyna.setPadding(60, 60, 60, 60);
+
+                  matn = new TextView(this);
+                  matn.setTextSize(96);
+                  matn.setGravity(Gravity.CENTER);
+
+                  Button qosh = new Button(this);
+                  qosh.setText("+1");
+                  qosh.setTextSize(40);
+                  qosh.setOnClickListener(v -> yangila(son + 1));
+
+                  Button nol = new Button(this);
+                  nol.setText("Nolga qaytarish");
+                  nol.setOnClickListener(v -> yangila(0));
+
+                  oyna.addView(matn, -1, -2);
+                  oyna.addView(qosh, -1, 400);
+                  oyna.addView(nol, -1, -2);
+                  setContentView(oyna);
+                  yangila(son);
+              }
+
+              void yangila(int yangi) {
+                  son = yangi;
+                  matn.setText(String.valueOf(son));
+                  xotira.edit().putInt("son", son).apply();
+              }
+          }
+          EOF
+      - name: APK yig'ish
+        run: gradle assembleDebug
+      - uses: actions/upload-artifact@v6
+        with:
+          name: hisoblagich-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
